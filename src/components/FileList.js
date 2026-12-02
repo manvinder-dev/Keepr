@@ -1,7 +1,7 @@
 import React from 'react';
 import { File as FileIcon, Eye, Trash2, Clock } from 'lucide-react';
 
-const FileList = ({ displayFiles, formatFileSize, setFileToDelete, setIsDeleteModalOpen }) => {
+const FileList = ({ displayFiles, formatFileSize, openFile, setFileToDelete, setIsDeleteModalOpen }) => {
   return (
     <div className="bg-white border border-brand-gray rounded-xl overflow-hidden shadow-sm animate-fade-in-up">
       <table className="min-w-full divide-y divide-brand-gray">
@@ -35,7 +35,7 @@ const FileList = ({ displayFiles, formatFileSize, setFileToDelete, setIsDeleteMo
               <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500 font-mono">{formatFileSize(file.size)}</td>
               <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium opacity-60 group-hover:opacity-100 transition-opacity">
                 <button 
-                  onClick={() => window.open(file.url, '_blank')} 
+                  onClick={() => openFile(file)} 
                   className="text-gray-400 hover:text-brand-teal mr-4 transition-colors"
                 >
                   <Eye size={18} />

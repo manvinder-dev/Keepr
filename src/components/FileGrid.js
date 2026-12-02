@@ -1,7 +1,7 @@
 import React from 'react';
 import { File as FileIcon, Eye, Trash2 } from 'lucide-react';
 
-const FileGrid = ({ displayFiles, formatFileSize, setFileToDelete, setIsDeleteModalOpen }) => {
+const FileGrid = ({ displayFiles, formatFileSize, openFile, setFileToDelete, setIsDeleteModalOpen }) => {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-6">
       {displayFiles.map((file, index) => (
@@ -19,7 +19,7 @@ const FileGrid = ({ displayFiles, formatFileSize, setFileToDelete, setIsDeleteMo
             
             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-2 backdrop-blur-[2px]">
               <button 
-                onClick={() => window.open(file.url, '_blank')} 
+                onClick={() => openFile(file)} 
                 className="p-2 bg-white text-brand-dark rounded-full hover:text-brand-teal hover:scale-110 transition-all" 
                 title="View"
               >

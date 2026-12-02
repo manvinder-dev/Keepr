@@ -22,6 +22,10 @@ import logoHomeImage from '../Keepr Logo Home.png';
 
 const client = generateClient();
 
+// Signed URL lifetimes in seconds: anyone holding one can open the file until it expires
+const OPEN_URL_TTL = 60;
+const THUMBNAIL_URL_TTL = 300;
+
 function CloudStorageApp({ signOut, user }) {
   // Data States
   const [files, setFiles] = useState([]);
@@ -83,12 +87,14 @@ function CloudStorageApp({ signOut, user }) {
       });
       
       if (result.data?.listFiles?.items) {
+        // Only image thumbnails need a URL up front; other files get one on demand in openFile
         const filesWithUrls = await Promise.all(
           result.data.listFiles.items.map(async (file) => {
+            if (!file.type.startsWith('image/')) return { ...file, url: null };
             try {
               const urlResult = await getUrl({
                 key: file.s3Key,
-                options: { validateObjectExistence: false, expiresIn: 3600 }
+                options: { accessLevel: 'private', validateObjectExistence: false, expiresIn: THUMBNAIL_URL_TTL }
               });
               return { ...file, url: urlResult.url.toString() };
             } catch (error) {
@@ -135,6 +141,7 @@ function CloudStorageApp({ signOut, user }) {
           key: s3Key,
           data: file,
           options: {
+            accessLevel: 'private',
             contentType: file.type,
             onProgress: ({ transferredBytes, totalBytes }) => {
               if (totalBytes) {
@@ -147,8 +154,13 @@ function CloudStorageApp({ signOut, user }) {
           }
         }).result;
 
-        const urlResult = await getUrl({ key: s3Key, options: { validateObjectExistence: false, expiresIn: 3600 }});
+        let thumbnailUrl = null;
+        if (file.type.startsWith('image/')) {
+          const urlResult = await getUrl({ key: s3Key, options: { accessLevel: 'private', validateObjectExistence: false, expiresIn: THUMBNAIL_URL_TTL }});
+          thumbnailUrl = urlResult.url.toString();
+        }
 
+        // Signed URLs are not persisted: they expire and grant access to whoever holds them
         const newFileEntry = await client.graphql({
           query: createFile,
           variables: { input: {
@@ -157,14 +169,13 @@ function CloudStorageApp({ signOut, user }) {
             type: file.type,
             category: category,
             s3Key: s3Key,
-            url: urlResult.url.toString(),
             uploadDate: new Date().toISOString()
           }},
           authMode: 'userPool'
         });
 
         // Optimistic UI update
-        const newFile = { ...newFileEntry.data.createFile, url: urlResult.url.toString() };
+        const newFile = { ...newFileEntry.data.createFile, url: thumbnailUrl };
         setFiles(prev => sortFiles([...prev, newFile], sortBy));
         addToast(`Uploaded ${file.name} successfully!`);
 
@@ -209,10 +220,26 @@ function CloudStorageApp({ signOut, user }) {
     }
   };
 
+  // Opens a file via a freshly signed URL that expires within a minute
+  const openFile = async (file) => {
+    // Open the tab synchronously so popup blockers allow it, then point it at the URL
+    const tab = window.open('', '_blank');
+    try {
+      const urlResult = await getUrl({
+        key: file.s3Key,
+        options: { accessLevel: 'private', validateObjectExistence: true, expiresIn: OPEN_URL_TTL }
+      });
+      if (tab) tab.location.href = urlResult.url.toString();
+    } catch (error) {
+      if (tab) tab.close();
+      addToast(`Could not open ${file.name}`, 'error');
+    }
+  };
+
   const handleDeleteConfirm = async () => {
     if (!fileToDelete) return;
     try {
-      await remove({ key: fileToDelete.s3Key });
+      await remove({ key: fileToDelete.s3Key, options: { accessLevel: 'private' } });
       await client.graphql({
         query: deleteFile,
         variables: { input: { id: fileToDelete.id } },
@@ -333,6 +360,7 @@ function CloudStorageApp({ signOut, user }) {
               <FileGrid
                 displayFiles={displayFiles}
                 formatFileSize={formatFileSize}
+                openFile={openFile}
                 setFileToDelete={setFileToDelete}
                 setIsDeleteModalOpen={setIsDeleteModalOpen}
               />
@@ -340,6 +368,7 @@ function CloudStorageApp({ signOut, user }) {
               <FileList
                 displayFiles={displayFiles}
                 formatFileSize={formatFileSize}
+                openFile={openFile}
                 setFileToDelete={setFileToDelete}
                 setIsDeleteModalOpen={setIsDeleteModalOpen}
               />

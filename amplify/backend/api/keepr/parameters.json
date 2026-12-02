@@ -7,5 +7,6 @@
       "authkeepr6f06396d",
       "Outputs.UserPoolId"
     ]
-  }
+  },
+  "CreateAPIKey": 1
 }
